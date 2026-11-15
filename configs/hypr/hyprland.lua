@@ -181,8 +181,8 @@ if hostname == "raccoon" then
     hl.env("AQ_DRM_DEVICES", "/dev/dri/card1")
 elseif hostname == "shark" then
     hl.monitor({
-        output   = "desc:AOC 22B1WG5 AUWMAXA004846",
-        mode     = "1920x1080@75",
+        output   = "desc:LG Electronics LG ULTRAGEAR 0x0004FB69",
+        mode     = "1920x1080@143.98",
         position = "0x0",
         scale    = "1",
     })
@@ -285,6 +285,7 @@ hl.config({
         font_family = "Geist",
         force_default_wallpaper = 0,
         disable_hyprland_logo = true,
+        vrr = 2
     },
 
     input = {
