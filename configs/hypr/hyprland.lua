@@ -347,6 +347,7 @@ hl.bind(mainMod .. " + M",
     hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + T", function() toggleFloatingMode() end) -- tiling <-> floating for this workspace
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("pgrep -x wofi > /dev/null || " .. menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"))
@@ -588,6 +589,105 @@ hl.window_rule({
     match = { class = "Bitwarden" },
     float = true,
 })
+
+-- Floating mode, per workspace (the COSMIC "tile windows" toggle).
+--
+-- SUPER+T flips the active workspace between tiling and floating. Turning it
+-- on floats every tiled window exactly where it sits, so nothing jumps; new
+-- windows and windows moved in open floating and centered. Turning it off
+-- retiles only the windows the mode floated -- things that float by rule
+-- (Discord, Nautilus, ...) stay floating.
+--
+-- State lives in XDG_RUNTIME_DIR so a config reload keeps it; it resets on
+-- logout. A window_rule with match.workspace doesn't fire for this (tested on
+-- 0.57.0), hence the event hooks.
+local floatStateFile = (os.getenv("XDG_RUNTIME_DIR") or "/run/user/1000") .. "/hypr-floating-workspaces"
+local floatingWs = {}  -- [workspace id] = true
+local autoFloated = {} -- [window address] = true: floated by the mode, retiled when it's switched off
+
+do
+    local f = io.open(floatStateFile, "r")
+    if f then
+        for line in f:lines() do
+            local kind, val = line:match("^(%S+) (%S+)$")
+            if kind == "ws" and tonumber(val) then
+                floatingWs[tonumber(val)] = true
+            elseif kind == "win" then
+                autoFloated[val] = true
+            end
+        end
+        f:close()
+    end
+end
+
+local function saveFloatState()
+    local f = io.open(floatStateFile, "w")
+    if not f then return end
+    for id in pairs(floatingWs) do f:write("ws ", id, "\n") end
+    for addr in pairs(autoFloated) do f:write("win ", addr, "\n") end
+    f:close()
+end
+
+local function modeFloat(w, inPlace)
+    local sel = "address:" .. w.address
+    local x, y, width, height = w.at.x, w.at.y, w.size.x, w.size.y
+    hl.dispatch(hl.dsp.window.float({ action = "enable", window = sel }))
+    if inPlace then
+        hl.dispatch(hl.dsp.window.resize({ x = width, y = height, exact = true, window = sel }))
+        hl.dispatch(hl.dsp.window.move({ x = x, y = y, exact = true, window = sel }))
+    else
+        hl.dispatch(hl.dsp.window.center({ window = sel }))
+    end
+    autoFloated[w.address] = true
+end
+
+local function modeTile(w)
+    hl.dispatch(hl.dsp.window.float({ action = "disable", window = "address:" .. w.address }))
+    autoFloated[w.address] = nil
+end
+
+function toggleFloatingMode()
+    local ws = hl.get_active_workspace()
+    if not ws or ws.special or not ws.id then return end
+    local id = ws.id
+    local on = not floatingWs[id]
+    floatingWs[id] = on or nil
+    for _, w in ipairs(hl.get_workspace_windows(id)) do
+        if on and not w.floating and w.fullscreen == 0 then
+            modeFloat(w, true)
+        elseif not on and w.floating and autoFloated[w.address] then
+            modeTile(w)
+        end
+    end
+    saveFloatState()
+    hl.exec_cmd("notify-send -a hyprland -u low -h string:x-canonical-private-synchronous:floatmode 'Workspace "
+        .. ws.name .. "' '" .. (on and "Floating" or "Tiling") .. "'")
+end
+
+hl.on("window.open", function(w)
+    if w and w.workspace and floatingWs[w.workspace.id] and not w.floating and w.fullscreen == 0 then
+        modeFloat(w, false)
+        saveFloatState()
+    end
+end)
+
+hl.on("window.move_to_workspace", function(w, ws)
+    if not w or not ws then return end
+    if floatingWs[ws.id] and not w.floating and w.fullscreen == 0 then
+        modeFloat(w, false)
+        saveFloatState()
+    elseif not floatingWs[ws.id] and w.floating and autoFloated[w.address] then
+        modeTile(w)
+        saveFloatState()
+    end
+end)
+
+hl.on("window.destroy", function(w)
+    if w and autoFloated[w.address] then
+        autoFloated[w.address] = nil
+        saveFloatState()
+    end
+end)
 
 -- VR streaming layout (~/Projects/stream-launcher).
 --
