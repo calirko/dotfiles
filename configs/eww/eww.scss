@@ -72,7 +72,6 @@ image {
 
 .bar-rail {
     background: $glass-bar;
-    border: 1px solid $glass-edge;
     border-radius: $r-xl;
     margin: 7px 0 7px 7px;
     padding: 8px 0 10px;
@@ -220,15 +219,14 @@ image {
     padding: 2px;
     margin: 0 7px;
     border-radius: 12px;
-    border: 1px solid transparent;
-    transition: border-color $ease, background-color $ease;
+    transition: background-color $ease;
 
     &:hover {
-        border-color: rgba(255, 255, 255, 0.24);
+        background-color: rgba(255, 255, 255, 0.13);
     }
 
     &.bar-menu-open {
-        border-color: rgba(255, 255, 255, 0.6);
+        background-color: rgba(255, 255, 255, 0.19);
     }
 }
 
@@ -249,7 +247,6 @@ image {
 
 .systray menu {
     background-color: #1c1c1c;
-    border: 1px solid $glass-edge;
     border-radius: $r-md;
     padding: 4px;
 }
@@ -281,7 +278,6 @@ image {
 
 .quick-menu {
     background: $glass-panel;
-    border: 1px solid $glass-edge;
     border-radius: $r-2x;
     margin: 7px 0;
     padding: 20px;
@@ -420,7 +416,6 @@ image {
         margin: -5px 0;
         border-radius: 5px;
         background: #ffffff;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     }
 }
 
@@ -544,10 +539,9 @@ image {
     background: rgba(255, 255, 255, 0.9);
 }
 
-/* Overloaded: solid white dot with a soft halo, so it stands out. */
+/* Overloaded: solid white dot, so it stands out. */
 .qm-status-3 .qm-status-dot {
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
 }
 
 /* CALENDAR */
@@ -615,7 +609,6 @@ calendar.qm-cal:indeterminate:backdrop {
 
 .osd {
     background: $glass-panel;
-    border: 1px solid $glass-edge;
     border-radius: $r-xl;
     padding: 10px 14px;
 }
@@ -627,7 +620,6 @@ calendar.qm-cal:indeterminate:backdrop {
 tooltip,
 tooltip.background {
     background: rgba(24, 24, 24, 0.96);
-    border: 1px solid $glass-edge;
     border-radius: $r-md;
 }
 

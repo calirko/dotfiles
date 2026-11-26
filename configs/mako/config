@@ -10,7 +10,7 @@ anchor=bottom-left
 # Colors are #RRGGBBAA.
 background-color=#0e0e0ec7
 text-color=#fffffff2
-border-size=1
+border-size=0
 # the card's own glass with a light edge, at the card's alpha: a translucent
 # white border (like eww's) falls under the layer rule's ignore_alpha and
 # leaves a 1px unblurred ring around the card

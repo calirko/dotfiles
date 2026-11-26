@@ -513,8 +513,7 @@ hl.window_rule({
 hl.window_rule({
     name = "system-apps-glass",
     match = { class = "^(org\\.gnome\\.(Nautilus|TextEditor|Calculator|Calendar|Loupe)|gnome-calculator|com\\.github\\.wwmm\\.easyeffects|xdg-desktop-portal-gtk|gcr-prompter|kitty|tui\\..+)$" },
-    border_size = 1,
-    border_color = "rgba(ffffff14)",
+    border_size = 0,
 })
 
 hl.window_rule({
