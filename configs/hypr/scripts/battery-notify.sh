@@ -21,7 +21,7 @@ check() {
 
     if [[ "$status" == "Discharging" && "$capacity" -le "$WARN_THRESHOLD" ]]; then
         if [[ -z "$_warned" ]]; then
-            notify-send -i "battery-low" -u critical -t 8000 \
+            notify-send -i "$HOME/.config/mako/icons/dark/battery-low.svg" -u critical -t 8000 \
                 "Battery low" "${capacity}% remaining, plug in soon"
             _warned="1"
         fi

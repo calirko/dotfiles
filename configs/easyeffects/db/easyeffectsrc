@@ -1,16 +1,17 @@
 [Presets]
-lastLoadedOutputPreset=test
+lastLoadedOutputPreset=HD620S
 
 [StreamInputs]
-inputDevice=alsa_input.usb-3142_Fifine_Microphone-00.mono-fallback
+inputDevice=alsa_input.pci-0000_00_1f.3.analog-stereo
+visiblePage=pluginsPage
 
 [StreamOutputs]
-mostUsedPresets=test,HD620S
-outputDevice=alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo
+blocklist=discord,Zen
+mostUsedPresets=HD620S,test
+outputDevice=bluez_output.84_D3_52_7C_A8_38.1
 plugins=equalizer#0
 pluginsListWidth=288
-usedPresets=HD620S:2,test:2
-visiblePage=pluginsPage
+usedPresets=HD620S:6,test:2
 visiblePlugin=equalizer#0
 
 [Window]

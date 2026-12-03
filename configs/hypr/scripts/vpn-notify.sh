@@ -15,13 +15,13 @@ while true; do
     current=$(_active_vpn)
 
     if [[ -z "$current" && -n "$last" ]]; then
-        notify-send -i "network-vpn" -t 8000 \
+        notify-send -i "$HOME/.config/mako/icons/light/vpn-off.svg" -t 8000 \
             "VPN" "Disconnected from $last"
     elif [[ -n "$current" && -z "$last" ]]; then
-        notify-send -i "network-vpn" -t 5000 \
+        notify-send -i "$HOME/.config/mako/icons/light/vpn.svg" -t 5000 \
             "VPN" "Connected to $current"
     elif [[ -n "$current" && "$current" != "$last" ]]; then
-        notify-send -i "network-vpn" -t 5000 \
+        notify-send -i "$HOME/.config/mako/icons/light/vpn.svg" -t 5000 \
             "VPN" "Switched to $current"
     fi
 

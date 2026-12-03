@@ -32,10 +32,10 @@ while IFS= read -r line; do
         name=${name:-$mac}
 
         if [[ "$value_line" == *"true"* ]]; then
-            notify-send -i "bluetooth-active" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/bluetooth.svg" -t "$NOTIFY_TIMEOUT" \
                 "Bluetooth" "Connected to $name"
         elif [[ "$value_line" == *"false"* ]]; then
-            notify-send -i "bluetooth-disabled" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/bluetooth-off.svg" -t "$NOTIFY_TIMEOUT" \
                 "Bluetooth" "Disconnected from $name"
         fi
     fi

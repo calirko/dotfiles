@@ -33,7 +33,7 @@ _signal_monitor() {
 
         if (( signal < SIGNAL_WARN_THRESHOLD )); then
             if [[ "$_last_signal_bad" != "1" ]]; then
-                notify-send -i "network-wireless" -u critical \
+                notify-send -i "$HOME/.config/mako/icons/dark/wifi-weak.svg" -u critical \
                     -t 8000 "Network" "Weak WiFi signal: ${signal}%"
                 _last_signal_bad="1"
             fi
@@ -75,19 +75,19 @@ nmcli monitor 2>/dev/null | while IFS= read -r line; do
     case "$type:$new" in
         wifi:up)
             ssid=$(_wifi_ssid)
-            notify-send -i "network-wireless" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/wifi.svg" -t "$NOTIFY_TIMEOUT" \
                 "Network" "Connected to ${ssid:-WiFi}"
             ;;
         wifi:down)
-            notify-send -i "network-wireless-disconnected" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/wifi-off.svg" -t "$NOTIFY_TIMEOUT" \
                 "Network" "WiFi disconnected"
             ;;
         ethernet:up)
-            notify-send -i "network-wired" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/ethernet.svg" -t "$NOTIFY_TIMEOUT" \
                 "Network" "Ethernet connected"
             ;;
         ethernet:down)
-            notify-send -i "network-wired-unavailable" -t "$NOTIFY_TIMEOUT" \
+            notify-send -i "$HOME/.config/mako/icons/light/ethernet-off.svg" -t "$NOTIFY_TIMEOUT" \
                 "Network" "Ethernet disconnected"
             ;;
     esac

@@ -13,6 +13,97 @@ local kbLayout    = hostname == "shark" and "br" or "us"
 
 -- functions
 
+-- Per-monitor workspace stacks, run inside Hyprland so a switch fires on the
+-- keypress frame. (These used to be scripts/workspace-cycle.sh and
+-- workspace-goto.sh, whose bash + hyprctl + jq round-trips added ~30-40 ms
+-- before the slide started. The scripts stay for the eww bar's dots.)
+-- Special workspaces have a nil id in the Lua API, hence the id guards.
+--
+-- Workspaces aren't pinned to monitors: each monitor keeps its own stack,
+-- ordered by id. A new workspace takes an id above every existing one so it
+-- lands at the bottom (Hyprland's `emptym` reuses the lowest free id, which
+-- could slot it in the middle).
+
+-- This monitor's numbered workspaces, ascending (special ones are negative).
+local function monitor_ws_ids(mon_name)
+    local ids = {}
+    for _, ws in ipairs(hl.get_workspaces()) do
+        local mon = ws.monitor
+        if ws.id and ws.id > 0 and mon and mon.name == mon_name then
+            ids[#ids + 1] = ws.id
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
+local function new_ws_id()
+    local max = 0
+    for _, ws in ipairs(hl.get_workspaces()) do
+        if ws.id and ws.id > max then max = ws.id end
+    end
+    return max + 1
+end
+
+-- mode "move" takes the focused window along, anything else just focuses.
+local function ws_go(target, cur, mode)
+    if not target or target == cur then return end
+    if mode == "move" then
+        hl.dispatch(hl.dsp.window.move({ workspace = tostring(target) }))
+    else
+        hl.dispatch(hl.dsp.focus({ workspace = tostring(target) }))
+    end
+end
+
+-- Up / Down through the focused monitor's stack. `next` past the last opens a
+-- fresh workspace as long as the current one has windows; otherwise both
+-- directions wrap around.
+local function ws_cycle(dir, mode)
+    return function()
+        local active = hl.get_active_workspace()
+        if not active or not active.id or not active.monitor then return end
+        local cur = active.id
+        local ids = monitor_ws_ids(active.monitor.name)
+        local n = #ids
+        if n == 0 then return end
+
+        local i = 1
+        for k, id in ipairs(ids) do
+            if id == cur then i = k end
+        end
+
+        local target
+        if dir == "next" then
+            if i == n then
+                target = active.windows > 0 and new_ws_id() or ids[1]
+            else
+                target = ids[i + 1]
+            end
+        else
+            target = ids[(i - 2) % n + 1]
+        end
+        ws_go(target, cur, mode)
+    end
+end
+
+-- 1-9 / 0: the Nth workspace of the focused monitor's stack, so a number
+-- never pulls anything to another screen. Past the end it opens a new one at
+-- the bottom of this monitor.
+local function ws_goto(pos, mode)
+    return function()
+        local active = hl.get_active_workspace()
+        if not active or not active.id or not active.monitor then return end
+        local cur = active.id
+        local target = monitor_ws_ids(active.monitor.name)[pos]
+        if not target then
+            -- Already on an empty workspace: that's the new one.
+            if mode ~= "move" and active.windows == 0 then return end
+            target = new_ws_id()
+        end
+        ws_go(target, cur, mode)
+    end
+end
+
 -- actual code
 
 if hostname == "raccoon" then
@@ -157,19 +248,35 @@ if hostname == "raccoon" then
         },
     })
 
+    -- Touchpad gestures follow the SUPER + arrow binds: up / down is the
+    -- workspace stack, left / right is monitors, and the fourth finger takes
+    -- the focused window along (same as SHIFT).
+    --
+    -- Vertical because the workspaces animation is slidevert: a swipe tracks
+    -- the fingers' vertical movement, so it has to be started vertically too.
     hl.gesture({
         fingers = 3,
-        direction = "horizontal",
+        direction = "vertical",
         action = "workspace",
     })
 
-    hl.gesture({
-        fingers = 4,
-        direction = "down",
-        action = function()
-            hl.dispatch(hl.dsp.exec_cmd(terminal))
-        end,
-    })
+    local function on_swipe(fingers, direction, action)
+        hl.gesture({
+            fingers = fingers,
+            direction = direction,
+            action = type(action) == "function" and action or function()
+                hl.dispatch(action)
+            end,
+        })
+    end
+
+    on_swipe(3, "left", hl.dsp.focus({ monitor = "l" }))
+    on_swipe(3, "right", hl.dsp.focus({ monitor = "r" }))
+
+    on_swipe(4, "up", ws_cycle("prev", "move"))
+    on_swipe(4, "down", ws_cycle("next", "move"))
+    on_swipe(4, "left", hl.dsp.window.move({ monitor = "l" }))
+    on_swipe(4, "right", hl.dsp.window.move({ monitor = "r" }))
 
     hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd("~/.config/hypr/scripts/kbd-backlight-notify.sh up"),
         { repeating = true })
@@ -228,6 +335,7 @@ hl.on("hyprland.start", function()
     hl.dispatch(hl.dsp.exec_cmd("/home/calirko/.config/hypr/scripts/bluetooth-notify.sh"))
     hl.dispatch(hl.dsp.exec_cmd("/home/calirko/.config/hypr/scripts/power-tweaks.sh"))
     hl.dispatch(hl.dsp.exec_cmd("/home/calirko/.config/hypr/scripts/battery-notify.sh"))
+    hl.dispatch(hl.dsp.exec_cmd("/home/calirko/.config/hypr/scripts/monitor-notify.sh --init"))
     hl.dispatch(hl.dsp.exec_cmd("/home/calirko/.config/hypr/media-rpc"))
 end)
 
@@ -241,6 +349,7 @@ hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("HYPRSHOT_DIR", "/home/calirko/Pictures/Screenshots")
 hl.env("GTK_FONT_NAME", "Geist 11")
 hl.env("GTK_THEME", "adw-gtk3-dark")
+hl.env("ZED_DEVICE_ID", "0xa7ac") -- run Zed on the Intel iGPU (displays are on Intel; NVIDIA would add a PRIME copy per frame)
 
 
 hl.config({
@@ -261,7 +370,7 @@ hl.config({
         blur = {
             enabled = true,
             size = 10,
-            passes = 3,
+            passes = 3, -- strength comes from passes; 2 with size 10 smears into blocky ghosts
             new_optimizations = true,
             -- GTK menus/popovers are glass too (gtk-4.0/gtk.css)
             popups = true,
@@ -332,20 +441,43 @@ hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 2, bezier = "smoo
 -- strip; a faster "out" pulled ahead and opened a gap mid-slide. Vertical to
 -- match the bar: workspaces are stacked top to bottom there.
 hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "slide", style = "slidevert" })
+-- SUPER + S scratch plane. It used to inherit the full-screen slidevert above,
+-- with the dim_special fade running on a different curve under it, and the
+-- app parked there gets no frame callbacks while hidden, so the first frames
+-- of a long slide showed its stale buffer. A short slide + fade hides that,
+-- and fadeDim rides the same curve and speed so the dim tracks the window.
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2, bezier = "snappy", style = "slidefadevert 15%" })
+hl.animation({ leaf = "fadeDim", enabled = true, speed = 2, bezier = "snappy" })
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 3, bezier = "snappy" })
 
 local mainMod = "SUPER"
 
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(browser))
-hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd(ide))
+-- App binds focus the app's window if it's already open (pressing again
+-- cycles through its windows) and only start it if not. The terminal is the
+-- exception: SUPER + Q always opens a new kitty. SHIFT + E still opens a new
+-- file manager window.
+local function app(class, cmd)
+    return hl.dsp.exec_cmd("~/.config/hypr/scripts/focus-or-launch.sh '" .. class .. "' " .. cmd)
+end
+
+hl.bind(mainMod .. " + W", app("zen", browser))
+hl.bind(mainMod .. " + Z", app("dev\\.zed\\.Zed", ide))
+hl.bind(mainMod .. " + N", app("obsidian", "obsidian"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("~/.config/hypr/scripts/show-desktop.sh"))
-hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m region"))
+-- Screenshots: ALT targets windows instead of the monitor, SHIFT lets you
+-- pick with the mouse instead of taking the focused one.
+hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))
+hl.bind("ALT + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))
+hl.bind("ALT + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m window"))
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock >/dev/null || hyprlock"))
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
 hl.bind(mainMod .. " + M",
     hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
+hl.bind(mainMod .. " + E", app("org\\.gnome\\.Nautilus", fileManager))
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + T", function() toggleFloatingMode() end) -- tiling <-> floating for this workspace
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("pgrep -x wofi > /dev/null || " .. menu))
@@ -375,16 +507,19 @@ hl.bind(mainMod .. " + ALT + down", hl.dsp.focus({ direction = "down" }))
 
 -- Workspaces aren't pinned to monitors: each monitor keeps its own stack,
 -- shown top to bottom as dots on the bar. Up / Down move through the focused
--- monitor's stack; Down past the last opens a new one (scripts/workspace-cycle.sh).
-hl.bind(mainMod .. " + up", hl.dsp.exec_cmd("~/.config/hypr/scripts/workspace-cycle.sh prev"))
-hl.bind(mainMod .. " + down", hl.dsp.exec_cmd("~/.config/hypr/scripts/workspace-cycle.sh next"))
-hl.bind(mainMod .. " + SHIFT + up", hl.dsp.exec_cmd("~/.config/hypr/scripts/workspace-cycle.sh prev move"))
-hl.bind(mainMod .. " + SHIFT + down", hl.dsp.exec_cmd("~/.config/hypr/scripts/workspace-cycle.sh next move"))
+-- monitor's stack; Down past the last opens a new one (ws_cycle, top of file).
+hl.bind(mainMod .. " + up", ws_cycle("prev", "focus"))
+hl.bind(mainMod .. " + down", ws_cycle("next", "focus"))
+hl.bind(mainMod .. " + SHIFT + up", ws_cycle("prev", "move"))
+hl.bind(mainMod .. " + SHIFT + down", ws_cycle("next", "move"))
 
+-- Number keys are per monitor: 1-9 / 0 pick the Nth workspace of the focused
+-- monitor's stack, so they never move anything to another screen. Past the
+-- end they open a new one at the bottom (ws_goto, top of file).
 for i = 1, 10 do
     local key = i % 10
-    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    hl.bind(mainMod .. " + " .. key, ws_goto(i, "focus"))
+    hl.bind(mainMod .. " + SHIFT + " .. key, ws_goto(i, "move"))
 end
 
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" }))
@@ -459,6 +594,10 @@ hl.layer_rule({
 hl.layer_rule({
     match = { namespace = "^eww-bar$" },
     blur = true,
+    -- Blur the cached wallpaper only. Windows never sit under the rail (it
+    -- lives in the gaps_out margin), so it looks the same, but a workspace
+    -- slide no longer forces a full-screen re-blur every frame for the bar.
+    xray = true,
     ignore_alpha = 0.2, -- blur the rail only, not the transparent margin
     order = 2,
 })
@@ -508,11 +647,10 @@ hl.window_rule({
 })
 
 -- GTK system apps and kitty paint their own glass (gtk.css, kitty.conf:
--- translucent window over the global window blur). The 1px edge is the rail's
--- $glass-edge; libadwaita drops its own outline whenever the window is tiled.
+-- translucent window over the global window blur), with no border.
 hl.window_rule({
     name = "system-apps-glass",
-    match = { class = "^(org\\.gnome\\.(Nautilus|TextEditor|Calculator|Calendar|Loupe)|gnome-calculator|com\\.github\\.wwmm\\.easyeffects|xdg-desktop-portal-gtk|gcr-prompter|kitty|tui\\..+)$" },
+    match = { class = "^(org\\.gnome\\.(Nautilus|TextEditor|Calculator|Calendar|Loupe)|gnome-calculator|com\\.github\\.wwmm\\.easyeffects|xdg-desktop-portal-gtk|hyprland-share-picker|gcr-prompter|kitty|tui\\..+)$" },
     border_size = 0,
 })
 
@@ -538,6 +676,13 @@ hl.window_rule({
     name = "xdg-desktop-portal-gtk",
     match = { class = "xdg-desktop-portal-gtk" },
     float = true,
+})
+
+hl.window_rule({
+    name = "share-picker-float",
+    match = { class = "hyprland-share-picker" },
+    float = true,
+    center = true,
 })
 
 hl.window_rule({

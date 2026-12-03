@@ -1,22 +1,7 @@
 # dotfiles
 
-my setup for arch linux + hyprland
+This is my setup for Arch Linux and Hyprland.
 
-## Installation
+To install it, clone the repo with `git clone https://github.com/calirko/dotfiles ~/.dotfiles`, go into the folder and run `bash install.sh`. The installer links the configs into `~/.config/`, so any change you make in the repo applies right away. It also installs the packages listed in `woof.json` using `yay`. If you only want the configs, run `bash install.sh --skip-packages` instead.
 
-Clone the repository and run the installer:
-
-```bash
-git clone https://github.com/yourusername/dotfiles ~/.dotfiles
-cd ~/.dotfiles
-bash install.sh
-```
-
-The installer creates symlinks from your repo to `~/.config/`, so changes in the repo apply immediately to your system.
-
-To remove symlinks and restore your original config files:
-
-```bash
-cd ~/.dotfiles
-bash uninstall.sh
-```
+To undo it, run `bash uninstall.sh` from the same folder. This removes the links and asks if you want to restore any backups of your old configs.

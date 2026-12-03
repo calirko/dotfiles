@@ -46,7 +46,7 @@ case "${1:-get}" in
             *)         next=reset ;;
         esac
         if ! sudo -n /usr/bin/auto-cpufreq --force="$next" >/dev/null 2>&1; then
-            notify-send -i dialog-warning "Power mode" \
+            notify-send -i "$HOME/.config/mako/icons/light/power.svg" "Power mode" \
                 "Couldn't change it: the sudoers rule isn't installed. Run install.sh."
             exit 1
         fi

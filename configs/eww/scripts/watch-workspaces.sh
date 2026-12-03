@@ -9,23 +9,40 @@ SPECIAL="special:magic"
 # Workspaces aren't pinned to monitors, so the bar only shows the stack on
 # its own monitor (get-screen.sh name), and "active" is that monitor's
 # active workspace even while another monitor has focus.
-get_workspace_data() {
-    ws_json=$(hyprctl workspaces -j)
-    mons_json=$(hyprctl monitors -j)
-    mon=$("$(dirname "$0")/get-screen.sh" name 2>/dev/null)
-    [[ -z "$mon" ]] && mon=$(jq -r '.[0].name' <<<"$mons_json")
-    workspaces=$(jq -c --arg m "$mon" '[.[] | select(.id > 0 and .monitor == $m) | {id: .id, windows: .windows}] | sort_by(.id)' <<<"$ws_json")
-    special=$(jq -c --arg n "$SPECIAL" --argjson mons "$mons_json" \
-        '{windows: ([.[] | select(.name == $n) | .windows] | add // 0), shown: any($mons[]; .specialWorkspace.name == $n)}' <<<"$ws_json")
-    active=$(jq -c --arg m "$mon" '[.[] | select(.name == $m) | .activeWorkspace.id][0] // 1' <<<"$mons_json")
-    echo "{\"workspaces\": $workspaces, \"active\": $active, \"special\": $special}"
+#
+# This runs on every workspace event, so in the middle of the slide
+# animation. Keep it cheap: the bar's monitor is only looked up again when
+# monitors come or go, and one jq call builds the whole payload (was 7
+# processes, ~55 ms per event; now 3).
+BAR_MON=""
+refresh_bar_monitor() {
+    BAR_MON=$("$(dirname "$0")/get-screen.sh" name 2>/dev/null)
 }
 
+get_workspace_data() {
+    jq -nc --arg m "$BAR_MON" --arg n "$SPECIAL" \
+        --argjson ws "$(hyprctl workspaces -j)" --argjson mons "$(hyprctl monitors -j)" '
+        (if $m == "" then $mons[0].name else $m end) as $mon
+        | {
+            workspaces: ([$ws[] | select(.id > 0 and .monitor == $mon) | {id: .id, windows: .windows}] | sort_by(.id)),
+            active: ([$mons[] | select(.name == $mon) | .activeWorkspace.id][0] // 1),
+            special: {
+              windows: ([$ws[] | select(.name == $n) | .windows] | add // 0),
+              shown: any($mons[]; .specialWorkspace.name == $n)
+            }
+          }'
+}
+
+refresh_bar_monitor
 get_workspace_data
 
 "$EVENTS" | while IFS= read -r event; do
     case "$event" in
-        "workspace>>"*|"focusedmon>>"*|"createworkspace>>"*|"destroyworkspace>>"*|"moveworkspace>>"*|"openwindow>>"*|"closewindow>>"*|"movewindow>>"*|"activespecial>>"*|"monitoradded>>"*|"monitorremoved>>"*)
+        "monitoradded>>"*|"monitorremoved>>"*)
+            refresh_bar_monitor
+            get_workspace_data
+            ;;
+        "workspace>>"*|"focusedmon>>"*|"createworkspace>>"*|"destroyworkspace>>"*|"moveworkspace>>"*|"openwindow>>"*|"closewindow>>"*|"movewindow>>"*|"activespecial>>"*)
             get_workspace_data
             ;;
     esac
