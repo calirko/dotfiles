@@ -9,6 +9,13 @@
 # One scrim per monitor, so every screen blurs, not just the one wofi is on.
 scrim=~/.config/eww/scripts/scrim.sh
 
+# Not over the quick menu (or while it's opening): two overlays opening their
+# scrims at once can wedge the eww daemon.
+if pgrep -f 'toggle-menu\.sh' >/dev/null \
+  || timeout 1 eww active-windows 2>/dev/null | grep -q '^menu_overlay:'; then
+  exit 1
+fi
+
 "$scrim" open wofi </dev/null >/dev/null 2>&1 &
 # `wait` first: if wofi exits before the opens land, closing early would leave
 # a scrim stuck on screen.

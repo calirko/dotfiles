@@ -22,15 +22,15 @@ case "$action" in
     count=$(hyprctl monitors -j 2>/dev/null \
       | jq '[.[] | select((.disabled // false) == false)] | length' 2>/dev/null)
     for ((i = 0; i < ${count:-1}; i++)); do
-      eww open "$window" --id "${window}_$i" --screen "$i" &
+      timeout 3 eww open "$window" --id "${window}_$i" --screen "$i" &
     done
     wait
     ;;
   close)
     # Close whatever instances are open, so a monitor unplugged while the
     # scrim was up doesn't leave one behind.
-    ids=$(eww active-windows 2>/dev/null | cut -d: -f1 | grep -E "^${window}(_[0-9]+)?$")
-    [[ -n "$ids" ]] && eww close $ids
+    ids=$(timeout 3 eww active-windows 2>/dev/null | cut -d: -f1 | grep -E "^${window}(_[0-9]+)?$")
+    [[ -n "$ids" ]] && timeout 3 eww close $ids
     ;;
 esac
 exit 0
